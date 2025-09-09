@@ -4,17 +4,29 @@
   <meta charset="UTF-8">
   <title>Cat Emotion Classifier</title>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    #preview { max-width: 256px; margin-top: 10px; }
+    #result { margin-top: 15px; font-size: 18px; font-weight: bold; }
+  </style>
 </head>
 <body>
   <h2>Upload a cat photo 🐱</h2>
   <input type="file" id="file-input" accept="image/*">
-  <div id="result"></div>
+  <br>
+  <img id="preview" alt="Preview will appear here">
+  <div id="result">Waiting for upload...</div>
 
   <script>
     let model;
     async function loadModel() {
-      model = await tf.loadLayersModel('model_web/model.json');
-      console.log("Model loaded!");
+      try {
+        model = await tf.loadLayersModel('model_web/model.json');
+        console.log("✅ Model loaded!");
+      } catch (err) {
+        console.error("❌ Could not load model:", err);
+        document.getElementById('result').textContent = "Error: Model not found";
+      }
     }
     loadModel();
 
@@ -22,20 +34,29 @@
       const file = event.target.files[0];
       if (!file) return;
 
-      let img = new Image();
-      img.src = URL.createObjectURL(file);
-      img.onload = async () => {
-        let tensor = tf.browser.fromPixels(img)
+      // Show uploaded image
+      const preview = document.getElementById('preview');
+      preview.src = URL.createObjectURL(file);
+
+      preview.onload = async () => {
+        let tensor = tf.browser.fromPixels(preview)
           .resizeBilinear([128, 128])
           .toFloat()
           .div(tf.scalar(255.0))
           .expandDims();
 
         let prediction = model.predict(tensor);
-        prediction = prediction.dataSync();
+        prediction = await prediction.data();
 
         const labels = ['Attentive', 'Relaxed', 'Uncomfortable'];
+
+        // Build result text
         let resultText = labels.map((label, i) => `${label}: ${prediction[i].toFixed(2)}`).join('<br>');
+
+        // Find top class
+        let topIdx = prediction.indexOf(Math.max(...prediction));
+        resultText += `<br><br><strong>Predicted: ${labels[topIdx]}</strong>`;
+
         document.getElementById('result').innerHTML = resultText;
       };
     });
