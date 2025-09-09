@@ -206,3 +206,15 @@ predict_single_image(test_image_path)
 
 test_image_path = 'test_cat_uncomfortable.jpg' #testing cat image with uncomfortable label
 predict_single_image(test_image_path)
+
+torch.save(model.state_dict(), "model.pth")
+
+dummy_input = torch.randn(1, 3, 128, 128)  # batch size 1, 3 channels, 128x128
+torch.onnx.export(
+    model, 
+    dummy_input, 
+    "model.onnx", 
+    input_names=["input"], 
+    output_names=["output"], 
+    dynamic_axes={"input": {0: "batch"}, "output": {0: "batch"}}
+)
